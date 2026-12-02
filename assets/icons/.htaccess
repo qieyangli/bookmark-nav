@@ -1,0 +1,24 @@
+# assets/icons/ 目录：图标必须能被 <img> 正常加载，所以这里「不能」整体 deny。
+# 只做两件事：禁止列目录 + 只放行图片扩展名，其它一律拒绝（防止有人往这里塞 php）。
+
+Options -Indexes
+
+<FilesMatch "\.(png|jpe?g|gif|webp|ico|svg)$">
+  <IfModule mod_authz_core.c>
+    Require all granted
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Allow from all
+  </IfModule>
+</FilesMatch>
+
+<FilesMatch "\.(php|phtml|php3|php4|php5|php7|phps|pl|py|cgi|asp|aspx|jsp|sh|shtml|htaccess)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>

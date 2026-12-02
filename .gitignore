@@ -1,0 +1,32 @@
+# 运行期数据：绝不提交
+/data/*
+!/data/.htaccess
+!/data/index.html
+/data/backup/*
+!/data/backup/.htaccess
+!/data/backup/index.html
+/assets/icons/*
+!/assets/icons/.htaccess
+!/assets/icons/index.html
+
+*.db
+*.db-wal
+*.db-shm
+*.log
+*.zip
+.last_backup
+.rate.json
+.login.json
+click-spool.log
+site-icon.*
+
+# 本地环境
+.env
+.env.*
+!.env.example
+
+# 系统/编辑器
+.DS_Store
+Thumbs.db
+desktop.ini
+.workbuddy/

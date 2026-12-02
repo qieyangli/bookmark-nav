@@ -1,0 +1,10 @@
+# 本目录禁止一切直接访问。
+# 同时写 Apache 2.4（Require all denied）和 Apache 2.2 老语法（Deny from all），
+# 这是因为 Byethost 免费空间上不同服务器版本混用，只写一种会导致规则在某台机器上直接失效。
+<IfModule mod_authz_core.c>
+  Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+  Order allow,deny
+  Deny from all
+</IfModule>

@@ -1,0 +1,35 @@
+# ---------------------------------------------------------------------------
+# 构建上下文排除清单
+#
+# 最重要的一条：data/ 里的数据库、WAL、日志、备份、点击缓冲一律不进镜像。
+# 只保留 data/.htaccess（拒访规则）与 data/index.html（占位页），
+# 这样命名卷第一次创建时也能带上这两份文件。
+# ---------------------------------------------------------------------------
+data/*
+!data/.htaccess
+!data/index.html
+
+# 版本库与本地工作目录
+.git/
+.gitignore
+.workbuddy/
+
+# Docker 自身文件：不必进入 web 根目录
+Dockerfile
+docker-compose.yml
+.dockerignore
+.env
+.env.*
+DOCKER.md
+
+# 文档与日志
+*.md
+*.log
+
+# 构建/上传产物
+*.zip
+
+# 系统垃圾
+.DS_Store
+Thumbs.db
+desktop.ini

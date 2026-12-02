@@ -1,0 +1,84 @@
+# ===========================================================================
+# 根目录 .htaccess —— 兜底防护
+#
+# 注意：.htaccess 只是「第一道防线」。本程序里每一个控制器和 API 处理器
+# 自己也会做登录校验，所以即使 .htaccess 完全不生效，也不会被越权访问。
+# ===========================================================================
+
+# 1. 禁止直接下载数据库、日志等敏感文件
+<FilesMatch "\.(db|db-wal|db-shm|sqlite|sqlite3|log|log\.1|ini|md|bak|old|orig|save|swp|tmp|sql|dist|phps)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+# 2. 禁止访问隐藏文件（.htaccess / .user.ini / .last_backup / .rate.json 等）
+<FilesMatch "^\.">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+# 3. 不许列目录
+Options -Indexes
+
+# 4. 默认首页
+DirectoryIndex index.php index.html
+
+# 5. 静态资源缓存（可选，能明显减少重复访问的流量）
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/css "access plus 7 days"
+  ExpiresByType application/javascript "access plus 7 days"
+  ExpiresByType image/png "access plus 30 days"
+  ExpiresByType image/jpeg "access plus 30 days"
+  ExpiresByType image/gif "access plus 30 days"
+  ExpiresByType image/webp "access plus 30 days"
+  ExpiresByType image/x-icon "access plus 30 days"
+</IfModule>
+
+# 6. 压缩（mod_deflate + mod_filter 可用时；HTML/CSS/JS 通常能小 60–80%）
+<IfModule mod_deflate.c>
+  <IfModule mod_filter.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/css application/javascript text/javascript application/json image/svg+xml
+  </IfModule>
+</IfModule>
+
+# 7. 静态资源 Cache-Control（文件名或 ?v= 已带版本，放心长缓存）
+<IfModule mod_headers.c>
+  <FilesMatch "\.(css|js)$">
+    Header set Cache-Control "public, max-age=604800"
+  </FilesMatch>
+  <FilesMatch "\.(png|jpe?g|gif|webp|ico|svg)$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
+</IfModule>
+
+# 8. 隐藏 PHP / 服务器实现信息
+<IfModule mod_headers.c>
+  Header unset X-Powered-By
+  Header always unset X-Powered-By
+</IfModule>
+
+# 9. HSTS —— 强制浏览器在有效期内对本站一律走 HTTPS。
+#    注意：HSTS 响应头只有在 HTTPS 连接里才会被浏览器采纳；在 HTTP（本地调试）下
+#    会被浏览器忽略，因此不会影响本地 http://localhost 调试。
+<IfModule mod_headers.c>
+  Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+</IfModule>
+
+# 10. 自定义 404 页面
+ErrorDocument 404 /404.html
+
+# 11. 说明：这里刻意「不」写 php_flag engine off。
+#     根目录的 .htaccess 会作用于包括 index.php 在内的所有文件，
+#     万一某台主机真的让这条生效，整站 PHP 都会停掉，风险远大于收益。
+#     禁止执行上传目录里的脚本这件事，交给 assets/icons/.htaccess 单独处理。

@@ -1,0 +1,89 @@
+<?php
+/**
+ * cron.php —— 外部定时器入口（Byethost 免费套餐没有 cron，用 cron-job.org 之类的外部服务来打）
+ *
+ * 用法：https://你的域名/cron.php?key=密钥
+ *   密钥在后台「系统设置 → 安全设置」里查看/重新生成，存在 settings.cron_key。
+ *
+ * 安全：密钥不对、没填、或者数据库连不上 —— 一律直接返回 403，**不输出任何内容**。
+ *       这是需求 18 方案 B 与第二十一章的硬性要求，避免这个入口变成探测工具。
+ *
+ * 执行内容：
+ *   1) 清理过期的回收站书签（trash_retention_days）
+ *   2) 清理过期的点击日志（click_log_retention_days）
+ *   3) 批量检测链接（每次最多 30 条，避免超时）
+ *   4) 自动备份数据库（并按 backup_keep_count 修剪旧备份）
+ */
+
+// 版本守卫必须排在最前：低于 8.4 时后续文件连「解析」都过不了
+require_once __DIR__ . '/includes/phpcheck.php';
+
+define('BN_APP', true);
+
+require_once __DIR__ . '/includes/bootstrap.php';
+
+// ---------------------------------------------------------------------------
+// 密钥校验：任何一步不通过都 403 且无输出
+// ---------------------------------------------------------------------------
+try {
+    BN_DB::inst()->connect();
+} catch (Throwable $e) {
+    http_response_code(403);
+    exit;
+}
+
+if (!bn_is_installed()) {
+    http_response_code(403);
+    exit;
+}
+
+$bnKey = isset($_GET['key']) && is_string($_GET['key']) ? (string) $_GET['key'] : '';
+$bnStored = (string) setting('cron_key');
+
+if ($bnKey === '' || $bnStored === '' || !hash_equals($bnStored, $bnKey)) {
+    http_response_code(403);
+    exit;
+}
+
+// ---------------------------------------------------------------------------
+// 正式开始
+//
+// 执行顺序与输出顺序是刻意分开的：
+//   - **执行**顺序把备份放最前。链接检测是最不可控的一步（每条最长 20 秒），
+//     排在它后面的任务可能永远等不到执行 —— 备份不能赌这个。
+//   - **输出**顺序保持原样（回收站清理 / 点击日志清理 / 链接检测 / 数据库备份 / 耗时），
+//     外部定时器与运维脚本可能按行解析这段纯文本。
+// ---------------------------------------------------------------------------
+ignore_user_abort(true);
+@set_time_limit(0);
+
+header('Content-Type: text/plain; charset=UTF-8');
+
+$bnStarted = microtime(true);
+$bnDeadline = $bnStarted + 25;   // 留给检测的硬预算，到点就收手，保证脚本能正常结束
+
+// 1) 自动备份（最关键，先做）
+$bnBackup = bn_backup_database('cron');
+
+// 2) 保留期清理
+$bnMaint = bn_run_maintenance();
+
+// 3) 批量检测（限量 + 限时）
+$bnSummary = bn_check_all(30, $bnDeadline);
+
+$bnLines = [];
+$bnLines[] = '回收站清理：' . (int) $bnMaint['trash'] . ' 条';
+$bnLines[] = '点击日志清理：' . (int) $bnMaint['click_log'] . ' 条';
+$bnLines[] = '链接检测：共 ' . (int) $bnSummary['checked'] . ' 条'
+    . '（正常 ' . (int) $bnSummary['ok']
+    . '，异常 ' . (int) $bnSummary['bad']
+    . '，无法检测 ' . (int) $bnSummary['unknown']
+    . '，失败 ' . (int) $bnSummary['failed'] . '）';
+$bnLines[] = $bnBackup['ok']
+    ? '数据库备份：' . $bnBackup['file']
+    : '数据库备份失败：' . $bnBackup['msg'];
+$bnLines[] = '耗时：' . round(microtime(true) - $bnStarted, 2) . ' 秒';
+
+bn_log_action('cron', 'system', 0, implode('；', $bnLines));
+
+echo "OK\n" . implode("\n", $bnLines) . "\n";

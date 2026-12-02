@@ -1,0 +1,971 @@
+@charset "UTF-8";
+/* ===========================================================================
+ * assets/style.css —— 前台样式（移动优先）
+ *
+ * 编写顺序（需求第二章）：
+ *   1. 变量：先定义亮色 :root，再定义 [data-theme="dark"] 暗色覆盖
+ *   2. 主题色：6 套 [data-theme-color="xxx"]，再逐个写暗色下的调亮版本
+ *   3. 默认（移动端）样式：侧栏是抽屉、卡片上下叠、底部工具栏收成 ⋯
+ *   4. @media (min-width: 768px) 平板覆盖 / (min-width: 992px) PC 覆盖
+ *
+ * 两种磁贴布局（网格 / 紧凑）共用一套基础样式，
+ * 只靠 [data-layout="xxx"] 的后代选择器改差异，不写多套。
+ *
+ * 状态描边：
+ *   默认（也是降级方案）是 2px 静态实色边框；
+ *   浏览器支持 mask-composite 时改用 ::after + conic-gradient 抠出描边环，
+ *   只在 PC 的 :hover 下让 --border-angle 循环起来（移动端没有 hover，天然静态）。
+ * =========================================================================== */
+
+/* ===========================================================================
+ * 0. 状态描边跑马灯需要注册的自定义属性
+ *    没有 @property 注册的话，自定义属性是「不可插值」的字符串，动画不会生效
+ * =========================================================================== */
+@property --border-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+/* ===========================================================================
+ * 1. 颜色变量 —— 亮色
+ * =========================================================================== */
+:root {
+  --primary: #4a7cff;
+  --primary-soft: rgba(74, 124, 255, .12);
+
+  --bg: #f5f6f8;
+  --card: #ffffff;
+  --card-hover: #f7f8fa;
+  --text: #2f3542;
+  --text-2: #5a6474;
+  --text-3: #98a2b3;
+  --border: #e6e9ef;
+  --divider: #eef0f4;
+  --input-bg: #ffffff;
+  --mask: rgba(15, 20, 30, .45);
+  --shadow: 0 2px 12px rgba(15, 20, 30, .06);
+  --shadow-hover: 0 8px 24px rgba(15, 20, 30, .12);
+
+  /* 链接状态色：绿 / 红 / 灰 */
+  --status-ok: #16a34a;
+  --status-bad: #dc2626;
+  --status-unknown: #9aa3b2;
+  /* 今日宜忌 */
+  --yi: #16a34a;
+  --ji: #dc2626;
+
+  --tile-radius: 10px;
+  --radius: 12px;
+  --sidebar-w: 220px;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+/* ===========================================================================
+ * 2. 颜色变量 —— 暗色（所有颜色都要在这里重新给一次值）
+ * =========================================================================== */
+[data-theme="dark"] {
+  --primary-soft: rgba(122, 162, 255, .18);
+
+  --bg: #14171c;
+  --card: #1c2027;
+  --card-hover: #232833;
+  --text: #e8ebf0;
+  --text-2: #a8b0bd;
+  --text-3: #7b8494;
+  --border: #2b323c;
+  --divider: #262c35;
+  --input-bg: #1a1e25;
+  --mask: rgba(0, 0, 0, .6);
+  --shadow: 0 2px 12px rgba(0, 0, 0, .45);
+  --shadow-hover: 0 8px 24px rgba(0, 0, 0, .6);
+
+  /* 暗色下状态色和宜忌色都要调亮，否则在深底上糊成一团 */
+  --status-ok: #4ade80;
+  --status-bad: #f87171;
+  --status-unknown: #8b95a6;
+  --yi: #4ade80;
+  --ji: #f87171;
+}
+
+/* ===========================================================================
+ * 3. 主题色 —— 6 套（只影响按钮 / 链接 / 强调文字 / 选中态 / 悬浮钮，
+ *    绝不改背景、卡片背景、正文颜色）
+ * =========================================================================== */
+[data-theme-color="blue"]   { --primary: #4a7cff; --primary-soft: rgba(74, 124, 255, .12); }
+[data-theme-color="teal"]   { --primary: #0ea5a5; --primary-soft: rgba(14, 165, 165, .12); }
+[data-theme-color="purple"] { --primary: #8b5cf6; --primary-soft: rgba(139, 92, 246, .12); }
+[data-theme-color="orange"] { --primary: #f97316; --primary-soft: rgba(249, 115, 22, .12); }
+[data-theme-color="pink"]   { --primary: #ec4899; --primary-soft: rgba(236, 72, 153, .12); }
+[data-theme-color="gray"]   { --primary: #64748b; --primary-soft: rgba(100, 116, 139, .12); }
+
+/* 暗色下的调亮版本：用两个属性组合选择器，特异性压过单独的 [data-theme="dark"] */
+[data-theme="dark"][data-theme-color="blue"]   { --primary: #7ea6ff; --primary-soft: rgba(126, 166, 255, .20); }
+[data-theme="dark"][data-theme-color="teal"]   { --primary: #2dd4bf; --primary-soft: rgba(45, 212, 191, .20); }
+[data-theme="dark"][data-theme-color="purple"] { --primary: #b39dff; --primary-soft: rgba(179, 157, 255, .20); }
+[data-theme="dark"][data-theme-color="orange"] { --primary: #fdba74; --primary-soft: rgba(253, 186, 116, .20); }
+[data-theme="dark"][data-theme-color="pink"]   { --primary: #f9a8d4; --primary-soft: rgba(249, 168, 212, .20); }
+[data-theme="dark"][data-theme-color="gray"]   { --primary: #94a3b8; --primary-soft: rgba(148, 163, 184, .20); }
+
+/* ===========================================================================
+ * 4. 基础
+ * =========================================================================== */
+* { box-sizing: border-box; }
+
+html, body { margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.65;
+  -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 主题切换时只给 body 和主要容器加过渡，绝不写 * */
+body, .sidebar, .card, .searchbar, .empty-state, .modal, .admin-toolbar {
+  transition: background-color .18s ease, color .18s ease, border-color .18s ease;
+}
+
+a { color: var(--primary); text-decoration: none; }
+button { font-family: inherit; }
+h1, h2, h3 { font-weight: 600; }
+code { background: var(--card-hover); padding: 1px 5px; border-radius: 4px; font-size: .92em; }
+
+.app { display: flex; min-height: 100vh; }
+@supports (height: 100dvh) {
+  .app { min-height: 100dvh; }
+}
+
+/* ===========================================================================
+ * 5. 左侧栏 —— 移动端默认是抽屉
+ * =========================================================================== */
+.sidebar {
+  position: fixed;
+  top: 0; left: 0; bottom: 0;
+  width: 260px;
+  max-width: 84vw;
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  border-right: 1px solid var(--border);
+  transform: translateX(-100%);
+  transition: transform .22s ease;
+  z-index: 60;
+}
+.sidebar.open { transform: translateX(0); }
+
+.drawer-mask {
+  position: fixed; inset: 0;
+  background: var(--mask);
+  opacity: 0; pointer-events: none;
+  transition: opacity .2s ease;
+  z-index: 55;
+}
+.drawer-mask.open { opacity: 1; pointer-events: auto; }
+body.drawer-open { overflow: hidden; }
+
+/* 侧栏顶部：站名居中显示，主题切换按钮绝对定位到右上角，不占标题的位置 */
+.sidebar-head {
+  position: relative;
+  display: block;
+  padding: 16px 16px 12px;   /* 左右对称，站名才是真正居中 */
+  text-align: center;
+}
+.brand {
+  display: inline-block;
+  max-width: 100%;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  line-height: 1.35;
+  color: var(--text);
+  word-break: break-word;
+}
+@media (min-width: 768px) {
+  .brand { font-size: 21px; }
+}
+
+/* 站名「艺术字」：只用 CSS 渐变，不引入任何字体文件（需求里禁了外部字体） */
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .brand, .mobile-brand {
+    /* 兜底用色：都比原色深一档，保证在浅色底上 21px 粗体也能看清 */
+    background-image: linear-gradient(100deg,
+      var(--primary) 0%, #7c3aed 28%, #e11d48 52%, #0284c7 76%, var(--primary) 100%);
+    background-size: 200% 100%;
+    background-repeat: repeat;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+  }
+  [data-theme="dark"] .brand,
+  [data-theme="dark"] .mobile-brand {
+    /* 暗色下反过来调亮，否则深底上看不见 */
+    background-image: linear-gradient(100deg,
+      var(--primary) 0%, #a78bfa 28%, #fb7185 52%, #38bdf8 76%, var(--primary) 100%);
+  }
+  /* 站名渐变默认静止：常驻的 background-position 动画会每帧重绘被裁剪的文字，
+     页面完全静止时也在烧 CPU（移动端表现为发热、滚动掉帧）。
+     只在「有 hover 能力 + 用户没要求减少动效」时，鼠标移上去才流动。 */
+  .brand { animation: none; }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .brand:hover { animation: bn-brand-flow 9s linear infinite; }
+  }
+
+  /* 支持 color-mix 时把渐变改成跟主题色同色系，换成橙色 / 青色主题也不会打架 */
+  @supports (color: color-mix(in srgb, red, blue)) {
+    .brand, .mobile-brand {
+      background-image: linear-gradient(100deg,
+        var(--primary) 0%,
+        color-mix(in srgb, var(--primary), #8b5cf6 55%) 26%,
+        color-mix(in srgb, var(--primary), #ff5fa2 50%) 52%,
+        color-mix(in srgb, var(--primary), #38bdf8 45%) 76%,
+        var(--primary) 100%);
+    }
+    [data-theme="dark"] .brand,
+    [data-theme="dark"] .mobile-brand {
+      background-image: linear-gradient(100deg,
+        var(--primary) 0%,
+        color-mix(in srgb, var(--primary), #b39dff 50%) 26%,
+        color-mix(in srgb, var(--primary), #ff9ec7 46%) 52%,
+        color-mix(in srgb, var(--primary), #7dd3fc 44%) 76%,
+        var(--primary) 100%);
+    }
+  }
+}
+
+@keyframes bn-brand-flow {
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+.icon-btn {
+  flex: 0 0 auto;
+  border: 0; background: transparent; color: var(--text-2);
+  font-size: 17px; line-height: 1; padding: 6px 9px; border-radius: 8px; cursor: pointer;
+}
+.icon-btn:hover { background: var(--card-hover); color: var(--primary); }
+
+.sidebar-body { flex: 1; overflow-y: auto; padding: 0 8px 10px; }
+.sidebar-foot { padding: 10px; border-top: 1px solid var(--divider); }
+
+/* 分类列表 */
+.cat-list { display: flex; flex-direction: column; gap: 2px; }
+.cat-item {
+  position: relative;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 10px; border-radius: 8px;
+  color: var(--text-2); font-size: 13.5px;
+}
+.cat-item .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat-item .cnt { flex: 0 0 auto; color: var(--text-3); font-size: 12px; }
+.cat-item:hover { background: var(--card-hover); }
+.cat-item.active { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+.cat-item.active::before {
+  content: ''; position: absolute; left: 0; top: 50%; transform: translateY(-50%);
+  width: 3px; height: 16px; border-radius: 2px; background: var(--primary);
+}
+.cat-add {
+  margin-top: 4px; padding: 8px 10px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--text-3); font-size: 13px;
+  text-align: left; cursor: pointer;
+}
+.cat-add:hover { background: var(--primary-soft); color: var(--primary); }
+
+/* 标签块（一个标签都没有时 PHP 整块不输出）。
+   标签是随机排列的小胶囊，一行 3–4 个，比纵向列表省很多高度。 */
+.tag-block { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--divider); }
+.tag-title { padding: 0 10px 6px; font-size: 12px; color: var(--text-3); }
+.tag-list { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px; }
+.tag-item {
+  display: inline-flex; align-items: center; gap: 5px;
+  max-width: 100%; padding: 3px 8px; border-radius: 999px;
+  background: var(--card-hover); color: var(--text-2);
+  font-size: 12px; line-height: 1.5;
+}
+.tag-item .nm {
+  max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.tag-item .cnt { flex: 0 0 auto; color: var(--text-3); font-size: 10.5px; }
+.tag-item:hover { color: var(--primary); background: var(--primary-soft); }
+.tag-item.active {
+  color: var(--primary); background: var(--primary-soft); font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+/* 默认只显示前 N 个（N = 后台「侧边栏标签显示数量」），展开后全部显示 */
+.tag-item.is-extra { display: none; }
+.tag-list.expanded .tag-item.is-extra { display: inline-flex; }
+.tag-more {
+  margin: 6px 0 0 10px; padding: 3px 8px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--text-3); font-size: 12px; cursor: pointer;
+}
+.tag-more:hover { background: var(--card-hover); color: var(--primary); }
+
+/* 底部用户卡片 */
+.user-card {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 10px; border-radius: 8px;
+  background: var(--card-hover); font-size: 13px;
+}
+.user-name { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-act { flex: 0 0 auto; padding: 4px 10px; border-radius: 6px; color: var(--text-2); }
+.user-act:hover { background: var(--primary-soft); color: var(--primary); }
+.user-act.login { background: var(--primary); color: #fff; }
+.user-act.login:hover { opacity: .9; color: #fff; }
+
+/* ===========================================================================
+ * 6. 主区容器 + 移动端顶栏
+ * =========================================================================== */
+.content { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.main { flex: 1; min-width: 0; padding: 12px 12px 0; }
+
+.mobile-bar { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; padding: 4px 0 12px; }
+.mobile-brand {
+  flex: 1; min-width: 0; font-weight: 600;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.hamburger {
+  flex: 0 0 auto;
+  border: 0; background: transparent; color: var(--text-2);
+  font-size: 20px; line-height: 1; padding: 6px 10px; border-radius: 8px; cursor: pointer;
+}
+.hamburger:hover { background: var(--card-hover); }
+
+/* ===========================================================================
+ * 7. 横幅搜索条
+ * =========================================================================== */
+.searchbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  margin-bottom: 14px; padding: 10px;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.engine-sel {
+  flex: 0 0 auto; max-width: 110px;
+  padding: 9px 8px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--input-bg); color: var(--text); font-size: 13px; font-family: inherit; outline: none;
+}
+.engine-sel:focus { border-color: var(--primary); }
+.search-field { position: relative; display: flex; flex: 1 1 auto; min-width: 0; }
+.search-input {
+  width: 100%; padding: 10px 38px 10px 12px;
+  border: 1px solid var(--border); border-radius: 8px;
+  background: var(--input-bg); color: var(--text);
+  font-size: 14px; font-family: inherit; outline: none;
+}
+.search-input::placeholder { color: var(--text-3); }
+.search-input:focus { border-color: var(--primary); }
+.search-clear {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  width: 26px; height: 26px; border: 0; border-radius: 50%;
+  background: var(--card-hover); color: var(--text-2);
+  font-size: 15px; line-height: 1; cursor: pointer;
+}
+.search-clear:hover { background: var(--primary-soft); color: var(--primary); }
+.search-clear[hidden] { display: none; }
+
+.layout-switch {
+  display: flex; margin-left: auto; overflow: hidden;
+  border: 1px solid var(--border); border-radius: 8px;
+}
+.layout-switch button {
+  border: 0; background: transparent; color: var(--text-2);
+  padding: 8px 11px; font-size: 14px; line-height: 1; cursor: pointer;
+}
+.layout-switch button:hover { background: var(--card-hover); }
+.layout-switch button.active { background: var(--primary-soft); color: var(--primary); }
+
+
+/* ===========================================================================
+ * 8. 按钮
+ * =========================================================================== */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 9px 16px; border: 1px solid transparent; border-radius: 8px;
+  font-size: 14px; font-family: inherit; line-height: 1.4;
+  cursor: pointer; text-decoration: none;
+}
+.btn.sm { padding: 6px 12px; font-size: 13px; }
+.btn.primary { background: var(--primary); color: #fff; }
+.btn.primary:hover { opacity: .9; }
+.btn.ghost { background: var(--card); color: var(--text-2); border-color: var(--border); }
+.btn.ghost:hover { border-color: var(--primary); color: var(--primary); }
+.btn.danger { background: var(--status-bad); color: #fff; }
+.btn.danger:hover { opacity: .9; }
+
+/* ===========================================================================
+ * 9. 今日宜忌 / 今天吃什么
+ * =========================================================================== */
+/* 顶部一行：搜索 + 今日宜忌 + 今天吃什么，尽量少占下方磁贴的空间 */
+.top-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.top-grid > * { min-width: 0; }
+.top-grid .searchbar { margin-bottom: 0; }
+
+/* 两张卡整体压扁一档：字号、内边距、行距都收小，行高才降得下来 */
+.top-grid .card { padding: 8px 10px; }
+.top-grid .card-title { margin-bottom: 4px; font-size: 11px; }
+.top-grid .almanac-date { margin-bottom: 2px; font-size: 11.5px; gap: 8px; line-height: 1.4; }
+.top-grid .almanac-item { margin-bottom: 2px; font-size: 12px; gap: 5px; line-height: 1.45; }
+.top-grid .yi-tag,
+.top-grid .ji-tag { width: 16px; height: 16px; font-size: 10px; border-radius: 4px; }
+/* 宜 / 忌 最多显示两行，超出省略；完整内容在 title 里，鼠标悬停可看 */
+.top-grid .yi-text,
+.top-grid .ji-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.top-grid .almanac-stale { margin-top: 4px; font-size: 11.5px; }
+.top-grid .almanac-fail .fail-main { font-size: 13px; }
+.top-grid .almanac-fail .fail-sub { font-size: 11.5px; margin-top: 3px; }
+.top-grid .food-name { margin: 2px 0 8px; font-size: 17px; line-height: 1.4; }
+.top-grid .food-empty { font-size: 12px; line-height: 1.5; }
+
+/* 今天吃什么排在最右的窄列里，整块内容（标题 / 菜名 / 换一个）都居中，
+   字号也降一档，否则 60 来像素宽的位置放不下 */
+.top-grid .food-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 6px;
+}
+.top-grid .food-card .card-title { margin-bottom: 3px; font-size: 10px; letter-spacing: .02em; }
+.top-grid .food-card .food-name {
+  margin: 0 0 4px;
+  font-size: 13px;
+  line-height: 1.35;
+  word-break: break-word;
+}
+.top-grid .food-card .btn { padding: 2px 8px; font-size: 10.5px; line-height: 1.5; }
+.top-grid .food-card .food-empty {
+  font-size: 10.5px;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.card {
+  padding: 14px;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.card-title { margin: 0 0 10px; font-size: 13px; font-weight: 500; color: var(--text-3); }
+
+.almanac-date { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; font-size: 13px; color: var(--text-2); }
+.almanac-item { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 6px; font-size: 13.5px; }
+.yi-tag, .ji-tag {
+  flex: 0 0 auto; width: 22px; height: 22px; border-radius: 6px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 12px; color: #fff; line-height: 1;
+}
+.yi-tag { background: var(--yi); }
+.ji-tag { background: var(--ji); }
+.yi-text { color: var(--yi); }
+.ji-text { color: var(--ji); }
+.almanac-stale { margin-top: 6px; font-size: 12px; color: var(--text-3); }
+.almanac-fail .fail-main { font-size: 14px; color: var(--ji); }
+.almanac-fail .fail-sub { margin-top: 4px; font-size: 12.5px; color: var(--text-3); }
+
+.food-name { margin: 6px 0 12px; font-size: 22px; font-weight: 600; color: var(--text); }
+.food-empty { font-size: 13px; color: var(--text-3); }
+
+/* ===========================================================================
+ * 10. 书签磁贴区
+ * =========================================================================== */
+.tiles-area { min-height: 80px; }
+/* 长列表懒渲染：浏览器跳过视口外分组的布局/绘制，滚动到附近再渲染。
+   只影响渲染，不改变 DOM，站内搜索和标签筛选仍然覆盖全部书签。 */
+.tile-group {
+  margin-bottom: 20px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 260px;
+}
+.group-title {
+  display: flex; align-items: center; gap: 8px;
+  margin: 0 0 10px; font-size: 14px; color: var(--text);
+}
+.group-count { font-size: 12px; font-weight: 400; color: var(--text-3); }
+
+/* 布局切换时给磁贴容器加过渡（需求 22.13） */
+.tiles {
+  display: grid; gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  transition: .2s;
+}
+
+/* 磁贴本体：基础样式一套，三种布局只改差异。
+   注意这里是「单行格式」：图标在左、标题占满剩余空间、置顶/私有标记在最右，
+   三种布局的差别只在列数 / 行高 / 图标尺寸，不再改排列方向。 */
+.tile {
+  --status-color: var(--status-unknown);
+  position: relative;
+  display: flex; flex-direction: row; align-items: center; justify-content: flex-start;
+  gap: 10px; min-height: 48px; padding: 10px 12px;
+  background: var(--card);
+  border: 2px solid var(--status-color);
+  border-radius: var(--tile-radius);
+  color: var(--text);
+  overflow: hidden;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: background-color .15s ease, box-shadow .15s ease, transform .15s ease;
+}
+.tile.s-ok      { --status-color: var(--status-ok); }
+.tile.s-bad     { --status-color: var(--status-bad); }
+.tile.s-unknown { --status-color: var(--status-unknown); }
+/* 从没检测过的：虚线。跟「检测过但连不上」的实线灰区分开 */
+.tile[data-checked="0"] { border-style: dashed; }
+
+.tile-icon {
+  position: relative;
+  flex: 0 0 auto;
+  width: 22px; height: 22px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 6px; overflow: hidden;
+  background: var(--primary-soft);
+}
+.tile-icon img {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: contain; background: var(--card);
+}
+.icon-fallback { font-size: 12px; line-height: 1; }
+
+.tile-title {
+  flex: 1 1 auto; min-width: 0;
+  font-size: 13px; text-align: left;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.tile-flags {
+  flex: 0 0 auto; order: 3;
+  font-size: 11px; line-height: 1; opacity: .85;
+  white-space: nowrap;
+}
+/* 铺满整块的链接：让整块可点，又不用 <a> 里嵌 <button> */
+.tile-link { position: absolute; inset: 0; z-index: 1; }
+/* 管理员 hover 才出现的编辑 / 删除 */
+.tile-admin {
+  position: absolute; top: 50%; right: 4px; transform: translateY(-50%); z-index: 2;
+  display: flex; gap: 4px;
+  opacity: 0; pointer-events: none;
+  transition: opacity .15s ease;
+}
+.tile-admin button {
+  border: 0; border-radius: 6px; padding: 3px 7px;
+  background: var(--card); color: var(--text-2);
+  font-size: 11px; cursor: pointer; box-shadow: var(--shadow);
+}
+.tile-admin button:hover { background: var(--primary); color: #fff; }
+
+/* ---- 状态描边跑马灯 ---- */
+/* 支持 mask-composite 时叠一层 conic-gradient 描边环；不支持就用上面的静态实色边框 */
+@supports ((mask-composite: exclude) or (-webkit-mask-composite: xor)) {
+  .tile::after {
+    content: '';
+    position: absolute;
+    inset: -2px;                      /* 正好盖住 2px 边框的位置 */
+    padding: 2px;                     /* 描边宽度 */
+    border-radius: calc(var(--tile-radius) + 2px);
+    background: conic-gradient(from var(--border-angle),
+        transparent 0deg,
+        var(--status-color) 70deg,
+        transparent 150deg,
+        var(--status-color) 220deg,
+        transparent 300deg);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+/* PC 上 hover 才流动；移动端没有 hover，天然保持静态 */
+@media (hover: hover) {
+  .tile:hover {
+    background: var(--card-hover);
+    box-shadow: var(--shadow-hover);
+    transform: translateY(-1px);
+  }
+  .tile:hover .tile-admin { opacity: 1; pointer-events: auto; }
+  /* 悬停时右侧要放编辑/删除按钮，先把置顶/私有标记淡出，避免叠在一起 */
+  .tile:hover .tile-flags { opacity: 0; }
+  .tile:hover::after {
+    opacity: 1;
+    will-change: --border-angle;      /* 只在 hover 时加，平时不加 */
+    animation: bn-border-spin 2.6s linear infinite;
+  }
+}
+@media (hover: none) {
+  .tile-admin { display: none; }
+}
+
+@keyframes bn-border-spin {
+  to { --border-angle: 360deg; }
+}
+
+/* ---- 两种布局的差异 ----
+   磁贴内部本来就是单行，所以这里只调列数 / 行高 / 图标尺寸。 */
+
+/* 紧凑：列更多、行更矮、图标更小 */
+[data-layout="compact"] .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+[data-layout="compact"] .tile { min-height: 38px; padding: 6px 8px; gap: 6px; }
+[data-layout="compact"] .tile-icon { width: 18px; height: 18px; border-radius: 5px; }
+[data-layout="compact"] .icon-fallback { font-size: 10px; }
+[data-layout="compact"] .tile-title { font-size: 12px; }
+
+/* ===========================================================================
+ * 12. 空状态
+ * =========================================================================== */
+.empty-state {
+  padding: 40px 20px; text-align: center;
+  background: var(--card); border: 1px dashed var(--border);
+  border-radius: var(--radius); color: var(--text-2);
+}
+.empty-main { margin-bottom: 8px; font-size: 15px; color: var(--text); }
+.empty-sub { margin-bottom: 16px; font-size: 13px; color: var(--text-3); }
+.empty-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+
+/* ===========================================================================
+ * 13. 页脚
+ * =========================================================================== */
+.site-foot { padding: 14px 12px 18px; text-align: center; font-size: 12.5px; color: var(--text-3); }
+/* 底部固定工具栏只有管理员才有，所以也只有管理员需要给页脚留出那段空白。
+   游客页面用不到这 90px，留着就是一片死白。 */
+body.has-toolbar .site-foot { padding-bottom: 88px; }
+
+/* ===========================================================================
+ * 14. 底部管理员工具栏（仅管理员才会被渲染出来）
+ * =========================================================================== */
+.admin-toolbar {
+  position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%);
+  z-index: 70; max-width: calc(100vw - 20px);
+  display: flex; align-items: center;
+  padding: 6px; border-radius: 999px;
+  background: var(--card); border: 1px solid var(--border);
+  box-shadow: var(--shadow-hover);
+}
+.tb-handle { display: none; }
+.tb-items { display: flex; gap: 4px; overflow-x: auto; }
+.tb-btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 7px 11px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--text-2);
+  font-size: 13px; white-space: nowrap; cursor: pointer; text-decoration: none;
+}
+.tb-btn:hover { background: var(--primary-soft); color: var(--primary); }
+.tb-btn span { font-size: 12.5px; }
+
+/* ===========================================================================
+ * 15. Toast
+ * =========================================================================== */
+.toast-wrap {
+  position: fixed; left: 50%; bottom: 86px; transform: translateX(-50%);
+  z-index: 200; display: flex; flex-direction: column; gap: 8px; align-items: center;
+  pointer-events: none; max-width: calc(100vw - 24px);
+}
+.toast {
+  padding: 9px 16px; border-radius: 999px;
+  background: #1f2430; color: #fff;
+  font-size: 13px; box-shadow: var(--shadow-hover);
+  opacity: 0; transform: translateY(6px);
+  transition: opacity .18s ease, transform .18s ease;
+}
+.toast.show { opacity: 1; transform: translateY(0); }
+.toast.ok { background: var(--status-ok); }
+.toast.err { background: var(--status-bad); }
+
+/* ===========================================================================
+ * 16. 通用弹窗
+ * =========================================================================== */
+.modal-mask {
+  position: fixed; inset: 0; z-index: 150;
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px; background: var(--mask);
+}
+.modal {
+  display: flex; flex-direction: column;
+  width: 100%; max-width: 520px; max-height: 88vh;
+  background: var(--card); border-radius: var(--radius);
+  box-shadow: var(--shadow-hover);
+}
+.modal-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 16px; border-bottom: 1px solid var(--divider);
+}
+.modal-head h3 { margin: 0; font-size: 15px; }
+.modal-close {
+  border: 0; background: transparent; color: var(--text-3);
+  font-size: 20px; line-height: 1; cursor: pointer;
+}
+.modal-close:hover { color: var(--text); }
+.modal-body { padding: 16px; overflow-y: auto; }
+.modal-foot {
+  display: flex; gap: 10px; justify-content: flex-end;
+  padding: 12px 16px; border-top: 1px solid var(--divider);
+}
+
+.form-row { margin-bottom: 12px; }
+.form-row > label { display: block; margin-bottom: 5px; font-size: 12.5px; color: var(--text-3); }
+.form-row input[type="text"],
+.form-row input[type="password"],
+.form-row input[type="url"],
+.form-row input[type="number"],
+.form-row select,
+.form-row textarea {
+  width: 100%; padding: 9px 11px;
+  border: 1px solid var(--border); border-radius: 8px;
+  background: var(--input-bg); color: var(--text);
+  font-size: 14px; font-family: inherit; outline: none;
+}
+.form-row textarea { min-height: 72px; resize: vertical; }
+.form-row input:focus, .form-row select:focus, .form-row textarea:focus { border-color: var(--primary); }
+.form-row .hint { margin-top: 4px; font-size: 12px; color: var(--text-3); }
+.switch-row { display: flex; align-items: center; gap: 8px; }
+.color-picker { display: flex; flex-wrap: wrap; gap: 8px; }
+.color-swatch {
+  width: 26px; height: 26px; border-radius: 8px;
+  border: 2px solid transparent; cursor: pointer; padding: 0;
+}
+.color-swatch.active { border-color: var(--text); }
+.color-swatch[data-color=""] {
+  background: var(--card-hover);
+  position: relative;
+}
+.color-swatch[data-color=""]::after {
+  content: '×'; position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text-3); font-size: 13px;
+}
+
+/* ===========================================================================
+ * 17. 快速添加浮层
+ * =========================================================================== */
+.quickadd-mask {
+  position: fixed; inset: 0; z-index: 160;
+  display: flex; align-items: flex-end; justify-content: center;
+  padding: 16px; background: var(--mask);
+}
+.quickadd {
+  width: 100%; max-width: 460px;
+  padding: 16px; background: var(--card);
+  border-radius: 14px; box-shadow: var(--shadow-hover);
+}
+.quickadd input {
+  width: 100%; padding: 12px;
+  border: 1px solid var(--border); border-radius: 10px;
+  background: var(--input-bg); color: var(--text);
+  font-size: 15px; font-family: inherit; outline: none;
+}
+.quickadd input:focus { border-color: var(--primary); }
+.quickadd-hint { margin-top: 8px; font-size: 12.5px; color: var(--text-3); }
+
+/* ===========================================================================
+ * 18. 右键 / 长按菜单
+ * =========================================================================== */
+.ctx-menu {
+  position: fixed; z-index: 180; min-width: 160px;
+  padding: 5px;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 10px; box-shadow: var(--shadow-hover);
+}
+.ctx-item {
+  display: block; width: 100%; padding: 8px 10px;
+  border: 0; border-radius: 7px; background: transparent;
+  color: var(--text); font-size: 13.5px; text-align: left; cursor: pointer;
+}
+.ctx-item:hover { background: var(--primary-soft); color: var(--primary); }
+.ctx-item.danger { color: var(--status-bad); }
+.ctx-item.danger:hover { background: rgba(220, 38, 38, .12); color: var(--status-bad); }
+.ctx-sep { height: 1px; margin: 4px 2px; background: var(--divider); }
+
+/* ===========================================================================
+ * 19. 多标签页同步提示条
+ * =========================================================================== */
+.sync-bar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 190;
+  padding: 9px 14px; text-align: center;
+  background: var(--primary); color: #fff; font-size: 13px; cursor: pointer;
+}
+.sync-bar:hover { opacity: .94; }
+
+/* ===========================================================================
+ * 20. 平板 / PC 覆盖
+ * =========================================================================== */
+@media (min-width: 600px) {
+  .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  [data-layout="compact"] .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (min-width: 768px) {
+  /* 侧栏从抽屉变成常驻列 */
+  .sidebar {
+    position: sticky; top: 0;
+    transform: none; transition: none;
+    width: 180px; max-width: none; height: 100vh;
+    z-index: 1;
+  }
+  @supports (height: 100dvh) {
+    .sidebar { height: 100dvh; }
+  }
+  .drawer-mask { display: none; }
+  .mobile-bar { display: none; }
+  body.drawer-open { overflow: auto; }
+
+  .main { padding: 20px 24px 0; }
+  .searchbar { flex-wrap: nowrap; padding: 12px 14px; gap: 10px; }
+  .search-field { flex: 1 1 auto; }
+  .engine-sel { max-width: 130px; }
+
+  /* 平板：搜索占满一行，两张卡并排 */
+  .top-grid { grid-template-columns: 1fr 1fr; }
+  .top-grid .searchbar { grid-column: 1 / -1; }
+  .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  [data-layout="compact"] .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+
+
+  .quickadd-mask { align-items: center; }
+}
+
+/* 宽屏：搜索 + 两张卡排成一行。搜索占一半，宜忌和菜单各占四分之一 */
+@media (min-width: 1100px) {
+  .top-grid {
+    /* 搜索 69%、宜忌 21%、今天吃什么 10%
+       —— 宜忌原来是 30%，缩掉 30% 后剩 21%，让出来的 9% 全给搜索框；
+          食物卡原来是 25%，缩到 10% 正好是它的 40%。
+          用 fr 而不是百分比，是因为 fr 会先把 12px 的列间距扣掉再分配，不会溢出 */
+    grid-template-columns: 6.9fr 2.1fr 1fr;
+    align-items: stretch;
+  }
+  .top-grid .searchbar { grid-column: auto; }
+
+  /* 搜索条本身仍然占满整行高度（外框跟两张卡对齐），
+     但里面的下拉和输入框只占一半左右的高度，并在框内垂直居中 */
+  .top-grid .searchbar { align-items: center; }
+  .top-grid .search-field { align-items: center; }
+  .top-grid .search-input {
+    min-width: 0;
+    height: 42px;
+    min-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  .top-grid .engine-sel {
+    align-self: center;
+    height: 42px;
+    max-width: 112px;
+    min-width: 84px;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  .top-grid .layout-switch { align-self: center; flex: none; }
+  .top-grid .layout-switch button { padding: 6px 9px; font-size: 13px; }
+}
+
+/* ≥1280px：把顶部这一行的列宽做成跟下面磁贴网格完全一致
+   （磁贴在这个断点也是 6 列、12px 间距），这样两条网格的竖线会重合。
+   搜索占第 1–4 列 → 右边缘正好落在第 4 个磁贴的右边；
+   宜忌落在第 5 列 → 左边缘正好落在第 5 个磁贴的左边；
+   今天吃什么落在第 6 列。 */
+@media (min-width: 1280px) {
+  /* 顶部这一行直接复用跟磁贴完全相同的 6 列网格（列数、12px 间距、
+     容器宽度三者都一致），所以竖线天然重合，不需要任何 calc 计算：
+       搜索   = 第 1–3 列 → 右边缘落在第 3 个磁贴的右边
+       宜忌   = 第 4–5 列 → 左右边缘分别落在第 4、第 5 个磁贴的左右边
+       吃什么 = 第 6 列   → 左右边缘落在第 6 个磁贴的左右边 */
+  .top-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .top-grid .searchbar { grid-column: 1 / span 3; }
+  .top-grid .almanac-card { grid-column: 4 / span 2; }
+  .top-grid .food-card { grid-column: 6 / span 1; }
+}
+
+@media (min-width: 992px) {
+  .sidebar { width: var(--sidebar-w); }
+}
+
+@media (min-width: 1280px) {
+  .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+
+/* ===========================================================================
+ * 21. 移动端专用：底部工具栏收成 ⋯ 悬浮按钮
+ * =========================================================================== */
+@media (max-width: 767px) {
+  .admin-toolbar {
+    padding: 0; border-color: transparent; background: transparent; box-shadow: none;
+    bottom: 14px;
+  }
+  .tb-handle {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 48px; height: 48px; border: 0; border-radius: 50%;
+    background: var(--primary); color: #fff;
+    font-size: 20px; line-height: 1; cursor: pointer;
+    box-shadow: var(--shadow-hover);
+  }
+  .tb-items {
+    display: none;
+    position: absolute; right: 0; bottom: 58px;
+    flex-direction: column; gap: 2px; overflow: visible;
+    padding: 6px; border-radius: 12px;
+    background: var(--card); border: 1px solid var(--border);
+    box-shadow: var(--shadow-hover);
+  }
+  .admin-toolbar.open .tb-items { display: flex; }
+}
+
+/* ===========================================================================
+ * 22. 无障碍：系统开了「减少动态效果」时描边不流动
+ * =========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .brand { animation: none !important; }
+  .tile::after { animation: none !important; }
+  .tile:hover::after { animation: none !important; will-change: auto; }
+  .tile:hover { transform: none; }
+  .sidebar, .drawer-mask, .toast, .tiles, .admin-toolbar, .btn {
+    transition: none !important;
+  }
+}
+
+/* ===========================================================================
+ * 26. 视图操作组（布局切换 + 明暗切换）
+ *
+ * 这一组在两个断点下位置不同：
+ *   手机（小于 768px）：顶栏右侧，跟汉堡按钮、站名同一行
+ *   PC （大于等于 768px）：搜索条最右端
+ * 两份 DOM 同时存在，靠 .view-actions-pc 的显示开关切换。
+ *
+ * 规则放在文件最后并用 !important，是为了彻底避免：
+ *   一、被前面某个 display 规则覆盖，导致手机上搜索条里又冒出这组按钮；
+ *   二、flex 容器被挤窄后，把明暗切换挤到第二行。
+ * =========================================================================== */
+.view-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+.view-actions > * { flex: 0 0 auto; }
+.view-actions .layout-switch { flex: 0 0 auto; margin-left: 0; }
+.view-actions .layout-switch button { padding: 6px 8px; font-size: 13px; }
+.view-actions .icon-btn { flex: 0 0 auto; font-size: 15px; padding: 6px 7px; }
+
+/* 搜索条里那组默认隐藏；≥768px 才显示 */
+.view-actions-pc { display: none !important; }
+@media (min-width: 768px) {
+  .view-actions-pc { display: flex !important; }
+}

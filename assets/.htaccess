@@ -1,0 +1,20 @@
+# assets/ 目录只放静态资源：禁止列目录、禁止执行脚本。
+# 站点图标会上传到 assets/，这里做一层纵深防御。
+Options -Indexes
+
+<FilesMatch "\.(php|phtml|php[0-9]?|phar|pl|py|cgi|asp|aspx|jsp|sh|shtml|htaccess)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+  <FilesMatch "\.svg$">
+    Header set Content-Security-Policy "sandbox"
+  </FilesMatch>
+</IfModule>

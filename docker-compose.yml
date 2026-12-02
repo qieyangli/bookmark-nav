@@ -1,0 +1,40 @@
+# ---------------------------------------------------------------------------
+# 书签导航 —— 单容器部署
+#
+# 使用：
+#   cp .env.example .env       # 按需改端口
+#   docker compose up -d --build
+#
+# 注意：SQLite 只允许 1 个副本，不要用 --scale 或部署成多实例。
+# ---------------------------------------------------------------------------
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: bookmark-nav:1.3.2
+    container_name: bookmark-nav
+    restart: unless-stopped
+    init: true
+    ports:
+      # 只绑本机时改成 "127.0.0.1:8080:80"，由反向代理对外提供 HTTPS
+      - "${APP_PORT:-8080}:80"
+    environment:
+      # 仅影响容器内 date / 日志时间；程序时区由 config.php 的 BN_TIMEZONE 决定
+      TZ: "${TZ:-Asia/Shanghai}"
+    volumes:
+      # SQLite 主库 + -wal/-shm + 备份 + 错误日志 + 点击缓冲
+      - bookmark-data:/var/www/html/data
+      # 抓取/清理的本地图标（assets/ 下的 CSS/JS 仍用镜像里的版本）
+      - bookmark-icons:/var/www/html/assets/icons
+    mem_limit: 768m
+    stop_grace_period: 10s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  bookmark-data:
+  bookmark-icons:
