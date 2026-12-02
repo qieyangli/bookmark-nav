@@ -61,18 +61,25 @@ docker compose up -d --build
 ## 赞助
 
 <details>
-<summary>🐟 投喂大肥鱼（它说只是看看，不一定要饭）</summary>
+<summary>🐟 <b>投喂大肥鱼</b>（它说只是看看，不一定要饭）</summary>
 
-<p>本项目由一条大肥鱼维护。它不吃 Star 也能活，但吃咖啡会更肥。</p>
-<p>如果代码帮到了你，可以自愿投喂；不投喂，它也会继续游。</p>
+<br>
 
-<p>
-  <img src="docs/images/donate-alipay.jpg" width="160" alt="支付宝收款码">
-  &nbsp;
-  <img src="docs/images/donate-wechat.jpg" width="160" alt="微信收款码">
-</p>
+<div align="center">
+
+本项目由一条大肥鱼维护。
+它不吃 Star 也能活，但吃咖啡会更肥。
+如果代码帮到了你，可以自愿投喂；不投喂，它也会继续游。
+
+| 📱 支付宝 | 💚 微信支付 |
+| --- | --- |
+| <img src="docs/images/donate-alipay.jpg" width="180" alt="支付宝收款码"/> | <img src="docs/images/donate-wechat.jpg" width="180" alt="微信收款码"/> |
+
+</div>
 
 </details>
+
+---
 
 ## License
 
