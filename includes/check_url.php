@@ -156,45 +156,6 @@ function bn_check_ids(array $ids, ?float $deadline = null): array
 }
 
 /**
- * 取出「最久没检测过」的书签名，供懒惰检测使用。
- * 只取公开书签：游客访问主页时不应该替管理员去探测私有书签的地址。
- */
-function bn_stale_bookmark_ids(int $limit = 3, int $interval = 3600): array
-{
-    $limit = max(1, min(50, $limit));
-    $interval = max(60, $interval);
-    // $limit 已经强制成 1–50 的整数，直接拼进 SQL 是安全的（LIMIT 不能用占位符）
-    $rows = db_fetch_all(db_query(
-        'SELECT id FROM bookmarks'
-        . ' WHERE deleted_at = 0 AND is_private = 0 AND url <> \'\' AND last_checked < ?'
-        . ' ORDER BY last_checked ASC, id ASC LIMIT ' . $limit,
-        [time() - $interval]
-    ));
-    $ids = [];
-    foreach ($rows as $r) {
-        $ids[] = (int) $r['id'];
-    }
-    return $ids;
-}
-
-/** 懒惰检测：主页渲染完成后顺手检测几条，返回实际检测条数 */
-function bn_lazy_check(int $limit = 3, int $interval = 3600): int
-{
-    $ids = bn_stale_bookmark_ids($limit, $interval);
-    if ($ids === []) {
-        return 0;
-    }
-    $done = 0;
-    foreach ($ids as $id) {
-        $r = bn_check_bookmark($id);
-        if ($r['ok']) {
-            $done++;
-        }
-    }
-    return $done;
-}
-
-/**
  * 检测全部书签（后台「立即检测所有链接」和 cron.php 用；$limit > 0 时只检测最旧的一批）。
  *
  * @param float|null $deadline 传给 bn_check_ids() 的时间预算（cron 用）

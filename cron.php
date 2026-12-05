@@ -68,8 +68,9 @@ $bnBackup = bn_backup_database('cron');
 // 2) 保留期清理
 $bnMaint = bn_run_maintenance();
 
-// 3) 批量检测（限量 + 限时）
-$bnSummary = bn_check_all(30, $bnDeadline);
+// 3) 批量检测（条数可在后台「检测设置」调整，另有 25 秒硬预算）
+$bnCheckCount = max(1, min(200, setting_int('cron_check_count', 30)));
+$bnSummary = bn_check_all($bnCheckCount, $bnDeadline);
 
 $bnLines = [];
 $bnLines[] = '回收站清理：' . (int) $bnMaint['trash'] . ' 条';

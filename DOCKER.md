@@ -332,7 +332,7 @@ volumes:
 
 ### 9.3 mod_php 没有 `fastcgi_finish_request`
 
-首页的收尾任务（懒惰检测，最多 1 条外链、4 秒超时）会占住 worker。`MaxRequestWorkers=16` 对个人/小团队足够；如果以后并发上来了，正确方向是换 `php:8.4-fpm` + nginx，而不是继续加进程。
+首页收尾只剩「黄历补拉 + 每小时一次的本地清理」，**不再发任何外链请求**（已移除首页懒惰检测，避免 mod_php / fcgid 没有 `fastcgi_finish_request()` 时把连接拖到 45 秒超时）。`MaxRequestWorkers=16` 对个人/小团队足够；如果以后并发上来了，正确方向是换 `php:8.4-fpm` + nginx，而不是继续加进程。
 
 ### 9.4 `data/` 就是全部状态
 

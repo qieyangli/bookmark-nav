@@ -235,19 +235,12 @@ admin_header('系统设置', 'settings');
   <input type="hidden" name="group" value="check">
   <h2 class="group-title">检测设置</h2>
   <div class="form-row">
-    <label class="inline-check">
-      <input type="checkbox" name="lazy_check_enabled" value="1"<?= setting_bool('lazy_check_enabled', true) ? ' checked' : '' ?>>
-      开启懒惰检测（有人看首页时顺手检测几条最久没检测的公开书签）
-    </label>
-  </div>
-  <div class="form-row">
-    <label for="st-lc">每次最多检测几条</label>
-    <input type="number" id="st-lc" name="lazy_check_count" min="1" max="20" value="<?= (int) setting_int('lazy_check_count', 3) ?>">
-  </div>
-  <div class="form-row">
-    <label for="st-li">同一条书签多少秒内不重复检测</label>
-    <input type="number" id="st-li" name="lazy_check_interval" min="60" max="86400" value="<?= (int) setting_int('lazy_check_interval', 3600) ?>">
-    <div class="hint">Byethost 免费套餐没有 cron，所以默认靠这个功能；如果你在外面挂了定时器，也可以把它关掉。</div>
+    <label for="st-cc">定时任务每批检测条数</label>
+    <input type="number" id="st-cc" name="cron_check_count" min="1" max="200" value="<?= (int) setting_int('cron_check_count', 30) ?>">
+    <div class="hint">
+      <code>cron.php</code> 每次最多检测多少条最久没检测的链接（建议 20–50）。受 25 秒总预算限制，超出预算会提前收手，剩余的下次继续。<br>
+      首页不再做任何链接检测；需要立即刷新状态时用「仪表盘 → 检测所有链接」或单条检测。
+    </div>
   </div>
   <div class="form-foot"><button type="submit" class="btn primary">保存检测设置</button><span class="save-hint"></span></div>
 </form>

@@ -93,9 +93,7 @@ function settings_defaults(): array
         'default_color_list'     => $json(bn_default_color_list()),
         'almanac_api_key'        => '',          // 今日宜忌 API Key（showapi，后台「系统设置」里填写）
         // 链接检测
-        'lazy_check_enabled'     => '1',         // 主页加载后顺手检测
-        'lazy_check_count'       => '3',         // 每次最多检测几条
-        'lazy_check_interval'    => '3600',      // 同一条多久内不重复检测（秒）
+        'cron_check_count'       => '30',        // cron 每批最多检测几条
         // 元信息抓取
         'fetch_meta_enabled'     => '1',
         'fetch_timeout'          => '8',
@@ -498,9 +496,7 @@ function bn_save_settings_group(string $group, array $post): array
 
         case 'check':
             $ok = set_settings([
-                'lazy_check_enabled'  => !empty($post['lazy_check_enabled']) ? '1' : '0',
-                'lazy_check_count'    => (string) max(1, min(20, bn_scalar_int($post['lazy_check_count'] ?? 3, 3))),
-                'lazy_check_interval' => (string) max(60, min(86400, bn_scalar_int($post['lazy_check_interval'] ?? 3600, 3600))),
+                'cron_check_count' => (string) max(1, min(200, bn_scalar_int($post['cron_check_count'] ?? 30, 30))),
             ]);
             return $ok ? [true, '检测设置已保存'] : [false, '保存失败'];
 
