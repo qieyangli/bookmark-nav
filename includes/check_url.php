@@ -129,7 +129,7 @@ function bn_check_bookmark(int $id): array
  *                             剩下的留到下一轮 —— 共享主机一般 30 秒就杀进程，
  *                             不设预算的话链接一多必然 500。
  */
-function bn_check_ids(array $ids, ?float $deadline = null): array
+function bn_check_ids(array $ids, ?float $deadline = null, ?callable $tick = null): array
 {
     $clean = array_values(array_filter(array_map('intval', $ids), static fn(int $v): bool => $v > 0));
     $summary = ['checked' => 0, 'ok' => 0, 'bad' => 0, 'unknown' => 0, 'failed' => 0, 'items' => []];
@@ -141,15 +141,20 @@ function bn_check_ids(array $ids, ?float $deadline = null): array
         $summary['items'][] = $r;
         if (!$r['ok']) {
             $summary['failed']++;
-            continue;
-        }
-        $summary['checked']++;
-        if ($r['status'] === 1) {
-            $summary['ok']++;
-        } elseif ($r['status'] === 0) {
-            $summary['bad']++;
         } else {
-            $summary['unknown']++;
+            $summary['checked']++;
+            if ($r['status'] === 1) {
+                $summary['ok']++;
+            } elseif ($r['status'] === 0) {
+                $summary['bad']++;
+            } else {
+                $summary['unknown']++;
+            }
+        }
+        // 每检测完一条就回调一次：cron 用它 flush 一个字节，
+        // 避免 FastCGI 在「长时间没有任何输出」时把请求杀掉。
+        if ($tick !== null) {
+            $tick();
         }
     }
     return $summary;
@@ -158,9 +163,10 @@ function bn_check_ids(array $ids, ?float $deadline = null): array
 /**
  * 检测全部书签（后台「立即检测所有链接」和 cron.php 用；$limit > 0 时只检测最旧的一批）。
  *
- * @param float|null $deadline 传给 bn_check_ids() 的时间预算（cron 用）
+ * @param float|null    $deadline 传给 bn_check_ids() 的时间预算（cron 用）
+ * @param callable|null $tick     每检测完一条后的回调（cron 用来 flush 心跳）
  */
-function bn_check_all(int $limit = 0, ?float $deadline = null): array
+function bn_check_all(int $limit = 0, ?float $deadline = null, ?callable $tick = null): array
 {
     $sql = 'SELECT id FROM bookmarks WHERE deleted_at = 0 AND url <> \'\' ORDER BY last_checked ASC, id ASC';
     if ($limit > 0) {
@@ -171,5 +177,5 @@ function bn_check_all(int $limit = 0, ?float $deadline = null): array
     foreach ($rows as $r) {
         $ids[] = (int) $r['id'];
     }
-    return bn_check_ids($ids, $deadline);
+    return bn_check_ids($ids, $deadline, $tick);
 }

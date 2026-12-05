@@ -74,23 +74,34 @@ echo "OK\n";
 @ob_flush();
 @flush();
 
+// 心跳：每完成一步/一条就输出一个空格并 flush。mod_fcgid 的超时是
+// 「连续 45 秒读不到任何数据」，有心跳就不会被误杀。
+$bnBeat = static function (): void {
+    echo ' ';
+    @ob_flush();
+    @flush();
+};
+
 $bnStarted = microtime(true);
-$bnDeadline = $bnStarted + 12;   // 检测硬预算；单条最多 12 秒（3 跳 × 4 秒），总时长压在 30 秒内
+$bnDeadline = $bnStarted + 12;   // 检测硬预算；单条最多 12 秒（3 跳 × 4 秒）
 
 try {
     // 1) 自动备份（最关键，先做）
     bn_log_error('cron', '步骤 1/3：备份开始');
     $bnBackup = bn_backup_database('cron');
-    bn_log_error('cron', '备份结束：' . ($bnBackup['ok'] ? '成功' : '失败 ' . $bnBackup['msg']));
+    bn_log_error('cron', '备份结束（' . round(microtime(true) - $bnStarted, 2) . ' 秒）：' . ($bnBackup['ok'] ? '成功' : '失败 ' . $bnBackup['msg']));
+    $bnBeat();
 
     // 2) 保留期清理
     bn_log_error('cron', '步骤 2/3：清理开始');
     $bnMaint = bn_run_maintenance();
+    bn_log_error('cron', '清理结束（' . round(microtime(true) - $bnStarted, 2) . ' 秒）');
+    $bnBeat();
 
     // 3) 批量检测（条数可在后台「检测设置」调整）
     $bnCheckCount = max(1, min(200, setting_int('cron_check_count', 30)));
     bn_log_error('cron', '步骤 3/3：检测开始（上限 ' . $bnCheckCount . ' 条）');
-    $bnSummary = bn_check_all($bnCheckCount, $bnDeadline);
+    $bnSummary = bn_check_all($bnCheckCount, $bnDeadline, $bnBeat);
     bn_log_error('cron', '检测结束：实际 ' . (int) $bnSummary['checked'] . ' 条，耗时 ' . round(microtime(true) - $bnStarted, 2) . ' 秒');
 
     $bnLines = [];
