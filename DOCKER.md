@@ -182,11 +182,11 @@ docker compose logs -f app
 # 1) 首页 200
 curl.exe -I http://localhost:8080/
 
-# 2) 敏感路径必须 403（这是 AllowOverride 是否生效的判据）
-curl.exe -I http://localhost:8080/data/bookmarks.db
-curl.exe -I http://localhost:8080/includes/functions.php
-curl.exe -I http://localhost:8080/config/config.php
-curl.exe -I http://localhost:8080/data/error.log
+# 2) 敏感路径必须 403（这是 AllowOverride 是否生效的判据；任何 200 都是事故）
+foreach ($p in '/.htaccess','/data/bookmarks.db','/data/bookmarks.db-wal','/data/error.log','/data/backup/','/config/config.php','/includes/functions.php','/.env','/.git/config') {
+    "{0,-34} {1}" -f $p, (curl.exe -s -o NUL -w "%{http_code}" "http://localhost:8080$p")
+}
+curl.exe -s -o NUL -w "POST / -> %{http_code}`n" -X POST -d "x=1" http://localhost:8080/
 ```
 
 浏览器 / 后台继续验证：
