@@ -11,7 +11,7 @@
  * 执行内容：
  *   1) 清理过期的回收站书签（trash_retention_days）
  *   2) 清理过期的点击日志（click_log_retention_days）
- *   3) 批量检测链接（每次最多 30 条，避免超时）
+ *   3) 批量检测链接（条数后台可配，20 秒硬预算，避免超时）
  *   4) 自动备份数据库（并按 backup_keep_count 修剪旧备份）
  */
 
@@ -59,32 +59,54 @@ ignore_user_abort(true);
 
 header('Content-Type: text/plain; charset=UTF-8');
 
+// 同一时刻只允许一个实例：多个外部定时器同时打进来会抢 SQLite 写锁，
+// 容易 database is locked 直接 500。拿不到锁就安静退出。
+$bnLockPath = BN_DATA_DIR . '/cron.lock';
+$bnLock = @fopen($bnLockPath, 'c');
+if ($bnLock === false || !flock($bnLock, LOCK_EX | LOCK_NB)) {
+    echo "SKIP\n另一个 cron 实例正在运行\n";
+    exit;
+}
+
 $bnStarted = microtime(true);
-$bnDeadline = $bnStarted + 25;   // 留给检测的硬预算，到点就收手，保证脚本能正常结束
+$bnDeadline = $bnStarted + 20;   // 检测硬预算；单条最多 4 秒，总时长控制在 25 秒内
 
-// 1) 自动备份（最关键，先做）
-$bnBackup = bn_backup_database('cron');
+try {
+    // 1) 自动备份（最关键，先做）
+    $bnBackup = bn_backup_database('cron');
 
-// 2) 保留期清理
-$bnMaint = bn_run_maintenance();
+    // 2) 保留期清理
+    $bnMaint = bn_run_maintenance();
 
-// 3) 批量检测（条数可在后台「检测设置」调整，另有 25 秒硬预算）
-$bnCheckCount = max(1, min(200, setting_int('cron_check_count', 30)));
-$bnSummary = bn_check_all($bnCheckCount, $bnDeadline);
+    // 3) 批量检测（条数可在后台「检测设置」调整）
+    $bnCheckCount = max(1, min(200, setting_int('cron_check_count', 30)));
+    $bnSummary = bn_check_all($bnCheckCount, $bnDeadline);
 
-$bnLines = [];
-$bnLines[] = '回收站清理：' . (int) $bnMaint['trash'] . ' 条';
-$bnLines[] = '点击日志清理：' . (int) $bnMaint['click_log'] . ' 条';
-$bnLines[] = '链接检测：共 ' . (int) $bnSummary['checked'] . ' 条'
-    . '（正常 ' . (int) $bnSummary['ok']
-    . '，异常 ' . (int) $bnSummary['bad']
-    . '，无法检测 ' . (int) $bnSummary['unknown']
-    . '，失败 ' . (int) $bnSummary['failed'] . '）';
-$bnLines[] = $bnBackup['ok']
-    ? '数据库备份：' . $bnBackup['file']
-    : '数据库备份失败：' . $bnBackup['msg'];
-$bnLines[] = '耗时：' . round(microtime(true) - $bnStarted, 2) . ' 秒';
+    $bnLines = [];
+    $bnLines[] = '回收站清理：' . (int) $bnMaint['trash'] . ' 条';
+    $bnLines[] = '点击日志清理：' . (int) $bnMaint['click_log'] . ' 条';
+    $bnLines[] = '链接检测：共 ' . (int) $bnSummary['checked'] . ' 条'
+        . '（正常 ' . (int) $bnSummary['ok']
+        . '，异常 ' . (int) $bnSummary['bad']
+        . '，无法检测 ' . (int) $bnSummary['unknown']
+        . '，失败 ' . (int) $bnSummary['failed'] . '）';
+    $bnLines[] = $bnBackup['ok']
+        ? '数据库备份：' . $bnBackup['file']
+        : '数据库备份失败：' . $bnBackup['msg'];
+    $bnLines[] = '耗时：' . round(microtime(true) - $bnStarted, 2) . ' 秒';
 
-bn_log_action('cron', 'system', 0, implode('；', $bnLines));
+    bn_log_action('cron', 'system', 0, implode('；', $bnLines));
 
-echo "OK\n" . implode("\n", $bnLines) . "\n";
+    echo "OK\n" . implode("\n", $bnLines) . "\n";
+} catch (Throwable $e) {
+    http_response_code(500);
+    echo "ERROR\n" . $e->getMessage() . "\n";
+    if (function_exists('bn_log_error')) {
+        bn_log_error('cron', 'cron 执行失败：' . $e->getMessage());
+    }
+} finally {
+    if (is_resource($bnLock)) {
+        flock($bnLock, LOCK_UN);
+        fclose($bnLock);
+    }
+}
