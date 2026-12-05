@@ -111,7 +111,8 @@ try {
         . '（正常 ' . (int) $bnSummary['ok']
         . '，异常 ' . (int) $bnSummary['bad']
         . '，无法检测 ' . (int) $bnSummary['unknown']
-        . '，失败 ' . (int) $bnSummary['failed'] . '）';
+        . '，失败 ' . (int) $bnSummary['failed'] . '）'
+        . ((int) ($bnSummary['skipped'] ?? 0) > 0 ? '，跳过 ' . (int) $bnSummary['skipped'] . ' 条（历史超时域名）' : '');
     $bnLines[] = $bnBackup['ok']
         ? '数据库备份：' . $bnBackup['file']
         : '数据库备份失败：' . $bnBackup['msg'];

@@ -129,15 +129,45 @@ function bn_check_bookmark(int $id): array
  *                             剩下的留到下一轮 —— 共享主机一般 30 秒就杀进程，
  *                             不设预算的话链接一多必然 500。
  */
+/**
+ * 「历史超时域名」表：host => 过期时间戳。
+ * 某个域名检测一次就把整轮拖死时，先把它拉黑一段时间，下次跳过，
+ * 避免同一条坏链接反复让 cron 500。
+ */
+function bn_check_skip_hosts(): array
+{
+    $raw = (string) setting('check_skip_hosts', '');
+    $arr = json_decode($raw, true);
+    if (!is_array($arr)) {
+        return [];
+    }
+    $now = time();
+    $out = [];
+    foreach ($arr as $host => $exp) {
+        if (is_string($host) && $host !== '' && (int) $exp > $now) {
+            $out[strtolower($host)] = (int) $exp;
+        }
+    }
+    return $out;
+}
+
+function bn_check_skip_save(array $map): void
+{
+    set_setting('check_skip_hosts', json_encode($map, JSON_UNESCAPED_SLASHES));
+}
+
 function bn_check_ids(array $ids, ?float $deadline = null, ?callable $tick = null): array
 {
     $clean = array_values(array_filter(array_map('intval', $ids), static fn(int $v): bool => $v > 0));
-    $summary = ['checked' => 0, 'ok' => 0, 'bad' => 0, 'unknown' => 0, 'failed' => 0, 'items' => []];
+    $summary = ['checked' => 0, 'ok' => 0, 'bad' => 0, 'unknown' => 0, 'failed' => 0, 'skipped' => 0, 'items' => []];
 
     // 进度文件：每检测一条前追加「时间 + id + URL」，每批开始时清空。
     // 进程被 FastCGI 杀掉时，这里最后一行就是卡住的那条链接。
     $progress = BN_DATA_DIR . '/check-progress.log';
     @file_put_contents($progress, '');
+
+    $skip = bn_check_skip_hosts();
+    $now = time();
 
     foreach ($clean as $id) {
         if ($deadline !== null && microtime(true) >= $deadline) {
@@ -145,11 +175,39 @@ function bn_check_ids(array $ids, ?float $deadline = null, ?callable $tick = nul
         }
         $row = db_fetch_one(db_query('SELECT url FROM bookmarks WHERE id = ?', [$id]));
         $url = (string) ($row['url'] ?? '');
+        $host = strtolower((string) (parse_url($url, PHP_URL_HOST) ?: ''));
+
+        // 已知会拖死的域名，直接跳过，不再浪费整轮时间
+        if ($host !== '' && isset($skip[$host]) && $skip[$host] > $now) {
+            $summary['skipped']++;
+            @file_put_contents($progress, date('H:i:s') . "\t" . $id . "\tSKIP\t" . $url . "\n", FILE_APPEND | LOCK_EX);
+            continue;
+        }
+
+        // 先按「24 小时内跳过」预标记：万一这次被 FastCGI 杀掉，
+        // 下次运行也会绕过这个域名，而不是再次卡在同一处；检测正常则立即解除。
+        if ($host !== '') {
+            $skip[$host] = $now + 86400;
+            bn_check_skip_save($skip);
+        }
+
         @file_put_contents($progress, date('H:i:s') . "\t" . $id . "\t" . $url . "\n", FILE_APPEND | LOCK_EX);
 
         $t0 = microtime(true);
         $r = bn_check_bookmark($id);
         $cost = microtime(true) - $t0;
+
+        // 跑完再判断：慢于 8 秒或完全没有响应 → 拉黑 24 小时；正常则解除预标记
+        if ($host !== '') {
+            if ($cost >= 8.0 || (int) $r['status'] === -1) {
+                $skip[$host] = $now + 86400;
+                bn_log_error('检测', '域名拉黑 24h：' . $host . '（id=' . $id . '，' . round($cost, 1) . ' 秒）');
+            } else {
+                unset($skip[$host]);
+            }
+            bn_check_skip_save($skip);
+        }
+
         if ($cost >= 3.0) {
             bn_log_error('检测', '慢链接 id=' . $id . ' 用时 ' . round($cost, 1) . ' 秒：' . $url);
         }
