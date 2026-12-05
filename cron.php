@@ -55,7 +55,7 @@ if ($bnKey === '' || $bnStored === '' || !hash_equals($bnStored, $bnKey)) {
 //     外部定时器与运维脚本可能按行解析这段纯文本。
 // ---------------------------------------------------------------------------
 ignore_user_abort(true);
-@set_time_limit(0);
+@set_time_limit(40);
 
 header('Content-Type: text/plain; charset=UTF-8');
 
@@ -68,19 +68,30 @@ if ($bnLock === false || !flock($bnLock, LOCK_EX | LOCK_NB)) {
     exit;
 }
 
+// 先把首行发出去并 flush：mod_fcgid 的 45 秒是「等不到任何输出」的超时，
+// 一旦开始输出就不会再把请求杀掉。后续步骤出错会追加 ERROR 行，不会变成 Apache 500 页。
+echo "OK\n";
+@ob_flush();
+@flush();
+
 $bnStarted = microtime(true);
-$bnDeadline = $bnStarted + 20;   // 检测硬预算；单条最多 4 秒，总时长控制在 25 秒内
+$bnDeadline = $bnStarted + 12;   // 检测硬预算；单条最多 12 秒（3 跳 × 4 秒），总时长压在 30 秒内
 
 try {
     // 1) 自动备份（最关键，先做）
+    bn_log_error('cron', '步骤 1/3：备份开始');
     $bnBackup = bn_backup_database('cron');
+    bn_log_error('cron', '备份结束：' . ($bnBackup['ok'] ? '成功' : '失败 ' . $bnBackup['msg']));
 
     // 2) 保留期清理
+    bn_log_error('cron', '步骤 2/3：清理开始');
     $bnMaint = bn_run_maintenance();
 
     // 3) 批量检测（条数可在后台「检测设置」调整）
     $bnCheckCount = max(1, min(200, setting_int('cron_check_count', 30)));
+    bn_log_error('cron', '步骤 3/3：检测开始（上限 ' . $bnCheckCount . ' 条）');
     $bnSummary = bn_check_all($bnCheckCount, $bnDeadline);
+    bn_log_error('cron', '检测结束：实际 ' . (int) $bnSummary['checked'] . ' 条，耗时 ' . round(microtime(true) - $bnStarted, 2) . ' 秒');
 
     $bnLines = [];
     $bnLines[] = '回收站清理：' . (int) $bnMaint['trash'] . ' 条';
@@ -97,9 +108,9 @@ try {
 
     bn_log_action('cron', 'system', 0, implode('；', $bnLines));
 
-    echo "OK\n" . implode("\n", $bnLines) . "\n";
+    echo implode("\n", $bnLines) . "\n";
 } catch (Throwable $e) {
-    http_response_code(500);
+    // 响应头与首行已发出，这里不能再改状态码，只在正文追加错误行
     echo "ERROR\n" . $e->getMessage() . "\n";
     if (function_exists('bn_log_error')) {
         bn_log_error('cron', 'cron 执行失败：' . $e->getMessage());
