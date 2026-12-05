@@ -133,11 +133,27 @@ function bn_check_ids(array $ids, ?float $deadline = null, ?callable $tick = nul
 {
     $clean = array_values(array_filter(array_map('intval', $ids), static fn(int $v): bool => $v > 0));
     $summary = ['checked' => 0, 'ok' => 0, 'bad' => 0, 'unknown' => 0, 'failed' => 0, 'items' => []];
+
+    // 进度文件：每检测一条前追加「时间 + id + URL」，每批开始时清空。
+    // 进程被 FastCGI 杀掉时，这里最后一行就是卡住的那条链接。
+    $progress = BN_DATA_DIR . '/check-progress.log';
+    @file_put_contents($progress, '');
+
     foreach ($clean as $id) {
         if ($deadline !== null && microtime(true) >= $deadline) {
             break;
         }
+        $row = db_fetch_one(db_query('SELECT url FROM bookmarks WHERE id = ?', [$id]));
+        $url = (string) ($row['url'] ?? '');
+        @file_put_contents($progress, date('H:i:s') . "\t" . $id . "\t" . $url . "\n", FILE_APPEND | LOCK_EX);
+
+        $t0 = microtime(true);
         $r = bn_check_bookmark($id);
+        $cost = microtime(true) - $t0;
+        if ($cost >= 3.0) {
+            bn_log_error('检测', '慢链接 id=' . $id . ' 用时 ' . round($cost, 1) . ' 秒：' . $url);
+        }
+
         $summary['items'][] = $r;
         if (!$r['ok']) {
             $summary['failed']++;
@@ -157,6 +173,7 @@ function bn_check_ids(array $ids, ?float $deadline = null, ?callable $tick = nul
             $tick();
         }
     }
+    @file_put_contents($progress, "DONE\t" . $summary['checked'] . "\n", FILE_APPEND | LOCK_EX);
     return $summary;
 }
 
