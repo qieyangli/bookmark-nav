@@ -49,9 +49,12 @@ if ($bnUrl === '' || !preg_match('#^https?://#i', $bnUrl)) {
 $bnNow = time();
 // 点击数立刻写库：首页排序（is_pinned DESC, click_count DESC）要用它，而且只有一条语句，
 // 不需要包事务 —— 单条 UPDATE 本身就是原子的。
-$bnTouched = db_exec(
+// 用 db_exec_retry：并发点击/备份/维护撞上 SQLite 写锁时退避重试，避免计数被静默丢弃。
+$bnTouched = db_exec_retry(
     'UPDATE bookmarks SET click_count = click_count + 1, last_visited = ? WHERE id = ?',
-    [$bnNow, $bnId]
+    [$bnNow, $bnId],
+    3,
+    800
 );
 // 点击流水进缓冲文件，攒批再落 click_log（见 includes/log.php）。
 // 原来这里是 BEGIN + UPDATE + INSERT + COMMIT，一次点击一个事务；现在写库只剩一条 UPDATE。

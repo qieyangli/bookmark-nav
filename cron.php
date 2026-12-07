@@ -83,7 +83,7 @@ $bnBeat = static function (): void {
 };
 
 $bnStarted = microtime(true);
-$bnDeadline = $bnStarted + 12;   // 检测硬预算；单条最多 12 秒（3 跳 × 4 秒）
+$bnDeadline = $bnStarted + 20;   // 检测硬预算；单条最多 12 秒（3 跳 × 4 秒），总时长压在 35 秒内
 
 try {
     // 1) 自动备份（最关键，先做）

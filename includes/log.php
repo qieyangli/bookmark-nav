@@ -277,31 +277,49 @@ function bn_click_insert_rows(array $rows): int
     if ($rows === []) {
         return 0;
     }
-    if (!db_begin()) {
-        bn_log_error('点击', '写入 click_log 失败：无法开启事务');
-        return 0;
-    }
-    $inserted = 0;
-    try {
-        foreach (array_chunk($rows, BN_CLICK_INSERT_CHUNK) as $chunk) {
-            $ph = implode(',', array_fill(0, count($chunk), '(?, ?)'));
-            $params = [];
-            foreach ($chunk as $row) {
-                $params[] = (int) $row[0];
-                $params[] = (int) $row[1];
-            }
-            if (db_query('INSERT INTO click_log (bookmark_id, clicked_at) VALUES ' . $ph, $params) === false) {
-                throw new RuntimeException('写入 click_log 失败');
-            }
-            $inserted += count($chunk);
+
+    // 整批事务最多尝试 3 轮：撞上写锁就回滚、退避后整批重来，
+    // 避免「插了一半失败」或把整批点击丢掉。
+    $tries = 3;
+    for ($try = 0; $try < $tries; $try++) {
+        if (!db_begin()) {
+            bn_log_error('点击', '写入 click_log 失败：无法开启事务');
+            return 0;
         }
-        db_commit_or_fail('记录点击');
-    } catch (Throwable $e) {
-        db_rollback();
-        bn_log_error('点击', '批量写入 click_log 失败：' . $e->getMessage());
-        return 0;
+        $inserted = 0;
+        try {
+            foreach (array_chunk($rows, BN_CLICK_INSERT_CHUNK) as $chunk) {
+                $ph = implode(',', array_fill(0, count($chunk), '(?, ?)'));
+                $params = [];
+                foreach ($chunk as $row) {
+                    $params[] = (int) $row[0];
+                    $params[] = (int) $row[1];
+                }
+                $n = db_exec_retry(
+                    'INSERT INTO click_log (bookmark_id, clicked_at) VALUES ' . $ph,
+                    $params,
+                    1,
+                    1500
+                );
+                if ($n <= 0) {
+                    throw new RuntimeException('写入 click_log 失败（可能遇到写锁）');
+                }
+                $inserted += count($chunk);
+            }
+            db_commit_or_fail('记录点击');
+            return $inserted;
+        } catch (Throwable $e) {
+            db_rollback();
+            // 失败一律重试：写锁、磁盘抖动、提交失败都值得再来一轮；只记最后一次
+            if ($try < $tries - 1) {
+                usleep($try === 0 ? 200000 : 500000);
+                continue;
+            }
+            bn_log_error('点击', '批量写入 click_log 失败：' . $e->getMessage());
+            return 0;
+        }
     }
-    return $inserted;
+    return 0;
 }
 
 // ===========================================================================

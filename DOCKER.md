@@ -58,7 +58,7 @@
 | 启用模块 | `headers`、`expires`、`deflate`、`filter` | 对应 `.htaccess` 里的缓存、压缩、安全头 |
 | 目录列表 | `Options -Indexes` | 与根 `.htaccess` 双保险 |
 | 并发 | `MaxRequestWorkers 16` | mod_php 是 prefork，默认 150 会打爆小内存容器 |
-| 超时 | `Timeout 90` | 与 `max_execution_time=60`、`cron.php` 的 25 秒预算对齐 |
+| 超时 | `Timeout 90` | 与 `max_execution_time=60`、`cron.php` 的 20 秒预算对齐 |
 
 ### 3.3 PHP（`docker/php.ini`）
 

@@ -672,6 +672,87 @@ final class BN_DB
         return (int) ($this->lite?->changes() ?? 0);
     }
 
+    /** 判断异常是否 SQLite 写锁冲突（可重试） */
+    private function isBusyError(Throwable $e): bool
+    {
+        $m = strtolower($e->getMessage());
+        return str_contains($m, 'database is locked')
+            || str_contains($m, 'database table is locked')
+            || str_contains($m, 'sqlstate[hy000]: general error: 5');
+    }
+
+    /**
+     * 带重试的写操作：遇到 SQLite 写锁冲突时退避重试，其余错误直接放弃。
+     * 返回受影响行数；最终失败返回 0，并只写一条日志（不再逐次刷屏）。
+     *
+     * @param int|null $busyMs 本次调用临时把 busy_timeout 改为该毫秒数，结束后恢复。
+     *                         点击跳转这类要求低延迟的路径应传小值，避免一次点击卡 5 秒。
+     */
+    public function execWithRetry(string $sql, array $params = [], int $tries = 3, ?int $busyMs = null): int
+    {
+        $this->ensure();
+        $params = array_values($params);
+        $restore = null;
+        if ($busyMs !== null) {
+            try {
+                $this->rawExec('PRAGMA busy_timeout = ' . max(100, $busyMs));
+                $restore = self::BUSY_TIMEOUT_MS;
+            } catch (Throwable $e) {
+                $restore = null;
+            }
+        }
+        $last = null;
+        try {
+            for ($i = 0; $i < $tries; $i++) {
+                try {
+                    if ($this->driver === BN_DbDriver::Pdo) {
+                        $pdo = $this->pdo;
+                        if ($pdo === null) {
+                            throw new RuntimeException('PDO 连接已关闭');
+                        }
+                        $stmt = $pdo->prepare($sql);
+                        $this->bindPdo($stmt, $params);
+                        $stmt->execute();
+                        return (int) $stmt->rowCount();
+                    }
+                    $lite = $this->lite;
+                    if ($lite === null) {
+                        throw new RuntimeException('SQLite3 连接已关闭');
+                    }
+                    $stmt = $lite->prepare($sql);
+                    if ($stmt === false) {
+                        throw new RuntimeException($lite->lastErrorMsg());
+                    }
+                    $this->bindLite($stmt, $params);
+                    if ($stmt->execute() === false) {
+                        throw new RuntimeException($lite->lastErrorMsg());
+                    }
+                    return (int) ($lite->changes() ?? 0);
+                } catch (Throwable $e) {
+                    $last = $e;
+                    if (!$this->isBusyError($e) || $i === $tries - 1) {
+                        break;
+                    }
+                    usleep($i === 0 ? 150000 : 400000);
+                }
+            }
+            bn_log_error(
+                '数据库',
+                'SQL 执行失败（重试 ' . $tries . ' 次后）：' . ($last !== null ? $last->getMessage() : '未知错误'),
+                ['sql' => $sql]
+            );
+            return 0;
+        } finally {
+            if ($restore !== null) {
+                try {
+                    $this->rawExec('PRAGMA busy_timeout = ' . $restore);
+                } catch (Throwable $e) {
+                    // 恢复失败不影响结果，连接关闭时会重新应用默认值
+                }
+            }
+        }
+    }
+
     public function lastId(): int
     {
         $this->ensure();
@@ -859,6 +940,15 @@ function db_query(string $sql, array $params = []): PDOStatement|SQLite3Result|f
 function db_exec(string $sql, array $params = []): int
 {
     return BN_DB::inst()->exec($sql, $params);
+}
+
+/**
+ * 带写锁重试的写操作（点击计数等高频短写用）。
+ * 遇 database is locked 会退避重试；$busyMs 可临时压低单次锁等待，避免拖慢跳转。
+ */
+function db_exec_retry(string $sql, array $params = [], int $tries = 3, ?int $busyMs = null): int
+{
+    return BN_DB::inst()->execWithRetry($sql, $params, $tries, $busyMs);
 }
 
 function db_last_insert_id(): int
