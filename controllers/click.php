@@ -7,7 +7,8 @@
  *   - id 是数字但书签不存在、或 deleted_at > 0（已进回收站）→ 跳主页；
  *   - 书签存在但是私有、且当前没登录 → 跳主页（不允许通过 URL 参数越权访问私有书签）；
  *   - 书签的 url 不是 http/https → 跳主页（防止历史脏数据或导入的 javascript: 造成跳转注入）。
- * 只有全部通过，才：点击数 +1、更新 last_visited、写一条 click_log，然后 302 到原始地址。
+ * 只有全部通过，且 User-Agent 是真实浏览器，才：点击数 +1、更新 last_visited、写一条 click_log，
+ * 然后 302 到原始地址。非浏览器 UA（爬虫/脚本/监控/UA 缺失）只跳转，不计数。
  *
  * 按需求 20.11，点击跳转**不写操作日志**（只在 click_log 里留痕），
  * 因为高频写入会把 logs 表撑爆。
@@ -47,6 +48,17 @@ if ($bnUrl === '' || !preg_match('#^https?://#i', $bnUrl)) {
 }
 
 $bnNow = time();
+
+// 点击统计口径：只有真实浏览器 UA 才计数。
+// 爬虫、脚本、监控探针、社交预览、AI 抓取，以及 UA 缺失/格式异常 —— 一律不计 click_count，
+// 也不写 click_log；跳转本身照常执行（上面所有权限与有效性校验已经跑完）。
+$bnUa = isset($_SERVER['HTTP_USER_AGENT']) && is_string($_SERVER['HTTP_USER_AGENT'])
+    ? (string) $_SERVER['HTTP_USER_AGENT']
+    : '';
+if (!bn_ua_is_browser($bnUa)) {
+    bn_redirect($bnUrl, 302);
+}
+
 // 点击数立刻写库：首页排序（is_pinned DESC, click_count DESC）要用它，而且只有一条语句，
 // 不需要包事务 —— 单条 UPDATE 本身就是原子的。
 // 用 db_exec_retry：并发点击/备份/维护撞上 SQLite 写锁时退避重试，避免计数被静默丢弃。

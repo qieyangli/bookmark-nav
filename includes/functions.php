@@ -31,6 +31,9 @@ if (defined('BN_FUNCTIONS_LOADED')) {
 }
 define('BN_FUNCTIONS_LOADED', true);
 
+// UA 分类（点击计数用）：独立文件，便于 CLI 单测
+require_once __DIR__ . '/ua_filter.php';
+
 require_once __DIR__ . '/../config/config.php';
 
 // ---------------------------------------------------------------------------
